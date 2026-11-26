@@ -16,6 +16,9 @@ type State = {
   error: string | null;
   config: Config;
   files: Record<string, FileEntry>;
+  /** Workspace-relative PDF paths; PDF contents are loaded only when opened. */
+  pdfs: string[];
+  pdfRevision: number;
   /** True while a newly opened folder is still being read; `files` is partial until then. */
   loading: boolean;
   /** Uncommitted changes; null when the workspace isn't in a git repo. */
@@ -69,24 +72,33 @@ export const useWorkspace = create<State>((set, get) => {
     const config = parseConfig((await exists(cfgPath)) ? await readTextFile(cfgPath) : null);
     // a new root shows up at once and fills in as batches arrive; a rescan swaps once at the end
     const fresh = get().root !== root;
-    if (fresh) set({ root, config, files: {}, git: null, loading: true });
+    if (fresh) set({ root, config, files: {}, pdfs: [], git: null, loading: true });
     const prev = fresh ? {} : get().files;
     const sameConfig = get().config === config || JSON.stringify(get().config) === JSON.stringify(config);
     const files: Record<string, FileEntry> = {};
+    const pdfs: string[] = [];
     let received = 0;
     let wake: (() => void) | undefined;
-    const channel = new Channel<[string, string][]>();
+    const channel = new Channel<[string, string | null][]>();
     channel.onmessage = (batch) => {
       received += batch.length;
       if (g === gen) {
         const parsed: Record<string, FileEntry> = {};
+        const foundPdfs: string[] = [];
         for (const [p, content] of batch) {
+          if (content === null) {
+            foundPdfs.push(p);
+            continue;
+          }
           // keep the old entry when nothing changed so subscribers don't re-render
           const old = prev[p];
           parsed[p] = old && sameConfig && old.content === content ? old : entry(p, content, config);
         }
-        if (fresh) set((s) => ({ files: { ...parsed, ...s.files } })); // files written meanwhile are newer
-        else Object.assign(files, parsed);
+        if (fresh) set((s) => ({ files: { ...parsed, ...s.files }, pdfs: [...s.pdfs, ...foundPdfs] })); // files written meanwhile are newer
+        else {
+          Object.assign(files, parsed);
+          pdfs.push(...foundPdfs);
+        }
       }
       wake?.();
     };
@@ -97,13 +109,13 @@ export const useWorkspace = create<State>((set, get) => {
     if (fresh) set({ loading: false });
     else
       set((s) => {
-        if (s.root !== root) return { root, config, files };
+        if (s.root !== root) return { root, config, files, pdfs };
         // files the app wrote/moved/trashed while we were reading: the store is newer than disk was
         for (const p of new Set([...Object.keys(s.files), ...Object.keys(prev)]))
           if (s.files[p] === prev[p]) continue;
           else if (s.files[p]) files[p] = s.files[p];
           else delete files[p];
-        return { root, config, files };
+        return { root, config, files, pdfs };
       });
     await refreshGit(root);
   }
@@ -122,7 +134,12 @@ export const useWorkspace = create<State>((set, get) => {
   async function refresh(root: string, paths: string[]) {
     const skip = get().config.skip;
     const actions = paths.map((p) => watchAction(p, skip));
-    if (actions.includes("index")) return index(root);
+    if (actions.includes("index")) {
+      await index(root);
+      if (get().root === root && paths.some((p) => /\.pdf$/i.test(p)))
+        set((s) => ({ pdfRevision: s.pdfRevision + 1 }));
+      return;
+    }
     const docs = paths.filter((_, i) => actions[i] === "doc");
     let contents: string[];
     try {
@@ -172,6 +189,8 @@ export const useWorkspace = create<State>((set, get) => {
     error: null,
     config: DEFAULT_CONFIG,
     files: {},
+    pdfs: [],
+    pdfRevision: 0,
     loading: false,
     git: null,
     async commitAll(message, paths) {

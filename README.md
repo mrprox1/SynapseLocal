@@ -21,6 +21,7 @@ Nothing is stored in a database. Every view reads and writes ordinary markdown f
 - Doc tree with new, rename and delete.
 - `[[Wiki links]]` and `[[Target|alias]]`. Typing `[[` autocompletes doc and ticket names. Ctrl/Cmd+click opens the target, or creates it if it doesn't exist yet.
 - Preview toggle (Ctrl/Cmd+E): GitHub-flavoured markdown (tables, task lists), `$math$` via KaTeX, syntax highlighting, and images resolved relative to the file.
+- **Export PDF** in a Markdown preview opens the system print dialog; choose a PDF destination to save the rendered preview. Ticket previews export the body shown there, without the separate fields or comments.
 - Backlinks panel: every file that links to the current doc, with the surrounding line.
 - Graph view: docs as nodes, links as edges. Click a node to open the doc.
 - Renaming a doc can update `[[Old Name]]` links in every other file (you confirm first).
@@ -50,6 +51,7 @@ Nothing is stored in a database. Every view reads and writes ordinary markdown f
 
 ### Files (explorer)
 - A tree of all **Other** markdown files, with new file, new folder, rename and delete. Delete sends the file to the OS trash.
+- PDFs anywhere in the workspace are listed in Files and open in a read-only viewer with page and zoom controls. Password-protected PDFs are not supported. PDFs are not included in Markdown search or the knowledge graph.
 - "Move to Docs" / "Move to Tickets" to promote a scratch note.
 - Focus mode: hides the sidebar and centres the text. Esc leaves it.
 

@@ -34,6 +34,7 @@
     "d3-force": "^3.0.0",
     "lucide-react": "^1.66.0",
     "mdast-util-to-string": "^4.0.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",

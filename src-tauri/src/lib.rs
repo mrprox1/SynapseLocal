@@ -55,10 +55,11 @@ fn reveal_workspace(app: AppHandle, path: String) -> Result<(), String> {
     std::process::Command::new(opener).arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Calls `emit(rel_path, content)` for every `.md` under `dir`. Dot-entries are always skipped;
+/// Calls `emit(rel_path, content)` for Markdown and `emit(rel_path, None)` for PDFs under `dir`.
+/// Dot-entries are always skipped;
 /// a `skip` entry without `/` matches that name anywhere, one with `/` matches that path from the root.
 /// `.gitignore` is not read: notes often live in gitignored folders on purpose.
-fn walk_md(dir: &Path, rel: &str, skip: &[String], emit: &mut impl FnMut(String, String)) {
+fn walk_files(dir: &Path, rel: &str, skip: &[String], emit: &mut impl FnMut(String, Option<String>)) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
@@ -68,26 +69,31 @@ fn walk_md(dir: &Path, rel: &str, skip: &[String], emit: &mut impl FnMut(String,
         }
         let Ok(kind) = e.file_type() else { continue };
         if kind.is_dir() {
-            walk_md(&e.path(), &path, skip, emit);
-        } else if kind.is_file() && name.to_lowercase().ends_with(".md") {
-            if let Ok(content) = std::fs::read_to_string(e.path()) {
-                emit(path, content);
+            walk_files(&e.path(), &path, skip, emit);
+        } else if kind.is_file() {
+            let lower = name.to_lowercase();
+            if lower.ends_with(".md") {
+                if let Ok(content) = std::fs::read_to_string(e.path()) {
+                    emit(path, Some(content));
+                }
+            } else if lower.ends_with(".pdf") {
+                emit(path, None);
             }
         }
     }
 }
 
-/// Stream every `.md` file of an allowed workspace to `on_batch` (about every 100 ms or 500 files).
+/// Stream Markdown contents and PDF paths of an allowed workspace to `on_batch` (about every 100 ms or 500 files).
 /// Resolves with the number of files sent, so the caller knows when the channel has drained.
 #[tauri::command]
-async fn index_workspace(app: AppHandle, root: String, skip: Vec<String>, on_batch: Channel<Vec<(String, String)>>) -> Result<usize, String> {
+async fn index_workspace(app: AppHandle, root: String, skip: Vec<String>, on_batch: Channel<Vec<(String, Option<String>)>>) -> Result<usize, String> {
     if !app.fs_scope().is_allowed(&root) {
         return Err("path is outside the workspace".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let (mut batch, mut total, mut last) = (Vec::new(), 0, std::time::Instant::now());
         let mut failed = None;
-        walk_md(Path::new(&root), "", &skip, &mut |p, c| {
+        walk_files(Path::new(&root), "", &skip, &mut |p, c| {
             batch.push((p, c));
             total += 1;
             if batch.len() >= 500 || last.elapsed() >= std::time::Duration::from_millis(100) {
@@ -326,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn walk_finds_gitignored_notes_and_honours_skip_entries() {
+    fn walk_finds_markdown_and_pdfs_and_honours_skip_entries() {
         let root = std::env::temp_dir().join(format!("synapse-walk-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for (p, body) in [
@@ -338,6 +344,9 @@ mod tests {
             ("a/target/f.md", "path skip"),
             ("b/target/g.md", "kept"),
             ("sub/n.txt", "not markdown"),
+            ("docs/report.PDF", "binary pdf"),
+            ("node_modules/hidden.pdf", "skipped pdf"),
+            (".hidden/hidden.pdf", "hidden pdf"),
         ] {
             let f = root.join(p);
             std::fs::create_dir_all(f.parent().unwrap()).unwrap();
@@ -347,12 +356,15 @@ mod tests {
         let found = |skip: &[&str]| {
             let skip: Vec<String> = skip.iter().map(|s| s.to_string()).collect();
             let mut out = Vec::new();
-            walk_md(&root, "", &skip, &mut |p, _| out.push(p));
-            out.sort();
+            walk_files(&root, "", &skip, &mut |p, c| out.push((p, c)));
+            out.sort_by(|a, b| a.0.cmp(&b.0));
             out
         };
-        assert_eq!(found(&["node_modules", "a/target"]), ["a.md", "b/target/g.md", "ignored/c.md", "sub/b.MD"]);
-        assert_eq!(found(&["target", "ignored"]), ["a.md", "node_modules/d.md", "sub/b.MD"]);
+        let paths = |items: Vec<(String, Option<String>)>| items.into_iter().map(|(p, _)| p).collect::<Vec<_>>();
+        let first = found(&["node_modules", "a/target"]);
+        assert!(first.contains(&("docs/report.PDF".into(), None)));
+        assert_eq!(paths(first), ["a.md", "b/target/g.md", "docs/report.PDF", "ignored/c.md", "sub/b.MD"]);
+        assert_eq!(paths(found(&["target", "ignored"])), ["a.md", "docs/report.PDF", "node_modules/d.md", "node_modules/hidden.pdf", "sub/b.MD"]);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

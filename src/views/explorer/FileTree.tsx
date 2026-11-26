@@ -16,6 +16,7 @@ const itemCls = "cursor-default rounded px-2 py-1 text-sm outline-none data-[hig
 
 export function FileTree() {
   const files = useWorkspace((s) => s.files);
+  const pdfs = useWorkspace((s) => s.pdfs);
   const { current, openPath } = useUi();
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -23,11 +24,11 @@ export function FileTree() {
   const tree = useMemo(
     () =>
       buildTree(
-        Object.values(files)
+        [...Object.values(files)
           .filter((f) => f.category === "other")
-          .map((f) => f.path),
+          .map((f) => f.path), ...pdfs],
       ),
-    [files],
+    [files, pdfs],
   );
 
   const submit = async () => {
@@ -113,6 +114,10 @@ export function FileTree() {
                       New folder
                     </ContextMenu.Item>
                   </>
+                ) : pdfs.includes(n.path) ? (
+                  <ContextMenu.Item className={itemCls} onClick={() => openPath(n.path)}>
+                    Open PDF
+                  </ContextMenu.Item>
                 ) : (
                   <>
                     <ContextMenu.Item

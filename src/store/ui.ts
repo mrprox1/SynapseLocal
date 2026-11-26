@@ -39,10 +39,11 @@ export const useUi = create<Ui>((set) => ({
   setBoardFilter: (boardFilter) => set({ boardFilter }),
   setView: (view) => set({ view }),
   openPath: (path) => {
-    const cat = useWorkspace.getState().files[path]?.category;
+    const { files, pdfs } = useWorkspace.getState();
+    const cat = files[path]?.category;
     set((s) => ({
       current: path,
-      view: cat === "ticket" ? "board" : cat === "other" ? "files" : "docs",
+      view: pdfs.includes(path) ? "files" : cat === "ticket" ? "board" : cat === "other" ? "files" : "docs",
       recent: [path, ...s.recent.filter((p) => p !== path)].slice(0, 20),
     }));
   },

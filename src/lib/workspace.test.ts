@@ -108,6 +108,7 @@ describe("watchAction", () => {
     expect(watchAction(".claude/notes.md")).toBe("git");
     expect(watchAction("docs/.draft.md")).toBe("git");
     expect(watchAction("docs/A.MD")).toBe("doc");
+    expect(watchAction("docs/report.PDF")).toBe("index");
     expect(watchAction("docs")).toBe("index");
     expect(watchAction("src/main.ts")).toBe("index");
   });

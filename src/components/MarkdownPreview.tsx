@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { createPortal } from "react-dom";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -10,6 +11,7 @@ import { isArchived, linkLabel } from "@/lib/board";
 import { withoutComments } from "@/lib/comments";
 import { resolveLink } from "@/lib/markdown";
 import { useWorkspace } from "@/store/workspace";
+import { Button } from "@/components/ui/button";
 
 const SKIP = /(^(```|~~~)[\s\S]*?(?:^\2.*$|(?![\s\S]))|`[^`\n]*`)/gm;
 const WIKI = /\[\[([^\][|]+)(?:\|([^\]]*))?\]\]/g;
@@ -64,8 +66,32 @@ export function MarkdownPreview({
   const raw = useWorkspace((s) => s.files[path]?.body ?? "");
   const body = hideComments ? withoutComments(raw) : raw;
   return (
-    <div className="prose-preview h-full overflow-auto p-6">
-      <MarkdownBody body={body} path={path} onLink={onLink} />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex justify-end border-b px-2 py-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          title="Open the print dialog to save as PDF"
+          onClick={async () => {
+            try {
+              await window.print();
+            } catch (error) {
+              window.alert(`Could not open the print dialog: ${String(error)}`);
+            }
+          }}
+        >
+          Export PDF
+        </Button>
+      </div>
+      <div className="prose-preview min-h-0 flex-1 overflow-auto p-6">
+        <MarkdownBody body={body} path={path} onLink={onLink} />
+      </div>
+      {createPortal(
+        <div className="print-preview prose-preview">
+          <MarkdownBody body={body} path={path} onLink={onLink} />
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

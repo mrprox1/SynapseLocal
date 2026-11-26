@@ -15,6 +15,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState(0);
   const files = useWorkspace((s) => s.files);
+  const pdfs = useWorkspace((s) => s.pdfs);
   const recent = useUi((s) => s.recent);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [error, setError] = useState("");
@@ -49,7 +50,10 @@ export function CommandPalette() {
 
   const rows = useMemo(() => {
     if (cmdMode || prompt) return [];
-    const all = Object.values(files);
+    const all = [
+      ...Object.values(files),
+      ...pdfs.map((path) => ({ path, title: path.split("/").pop()!, category: "other" as const })),
+    ];
     if (!query) {
       const rank = (p: string) => recent.indexOf(p);
       return all
@@ -66,7 +70,7 @@ export function CommandPalette() {
       .sort((a, b) => b.s - a.s || a.f.title.localeCompare(b.f.title))
       .slice(0, MAX)
       .map((x) => x.f);
-  }, [files, query, recent, cmdMode, prompt]);
+  }, [files, pdfs, query, recent, cmdMode, prompt]);
 
   useEffect(() => {
     list.current?.children[sel]?.scrollIntoView({ block: "nearest" });

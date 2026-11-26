@@ -166,3 +166,26 @@
 .dark .prose-preview .hljs-bullet { color: #f2cc60; }
 .dark .prose-preview .hljs-addition { color: #aff5b4; background-color: #033a16; }
 .dark .prose-preview .hljs-deletion { color: #ffdcd7; background-color: #67060c; }
+
+.print-preview { display: none; }
+
+@media print {
+  @page { margin: 15mm; }
+  body:has(> .print-preview) { background: white; }
+  body:has(> .print-preview) > :not(.print-preview) { display: none !important; }
+  body > .print-preview {
+    display: block;
+    color: #111;
+    background: white;
+    --border: #ccc;
+    --muted: #f3f3f3;
+    --muted-foreground: #555;
+  }
+  .print-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dark .print-preview a { color: #1d4ed8; }
+  .print-preview :is(img, pre, blockquote, tr) { break-inside: avoid; }
+  .dark .print-preview .hljs, .dark .print-preview .hljs * {
+    color: #111;
+    background-color: transparent;
+  }
+}

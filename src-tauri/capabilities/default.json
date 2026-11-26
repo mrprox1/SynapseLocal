@@ -7,10 +7,12 @@
   ],
   "permissions": [
     "core:default",
+    "core:webview:allow-print",
     "fs:default",
     "dialog:default",
     "store:default",
     "fs:allow-read-dir",
+    "fs:allow-read-file",
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",
     "fs:allow-exists",
